@@ -9,6 +9,8 @@
   const themeToggle = document.getElementById("theme-toggle");
   const brandHome = document.getElementById("brand-home");
   const backToListBtn = document.getElementById("back-to-list-btn");
+  const toggleVideoPaneBtn = document.getElementById("toggle-video-pane-btn");
+  const toggleVideoPaneLabel = document.getElementById("toggle-video-pane-label");
   const splitOrientationBtn = document.getElementById("split-orientation-btn");
   const splitOrientationLabel = document.getElementById("split-orientation-label");
   const toggleDrawerBtn = document.getElementById("toggle-drawer-btn");
@@ -31,12 +33,16 @@
   const splitView = document.getElementById("split-view");
   const openTabsEl = document.getElementById("open-tabs");
   const splitBody = document.getElementById("split-body");
+  const drawerBackdrop = document.getElementById("drawer-backdrop");
   const playlistDrawer = document.getElementById("playlist-drawer");
   const closeDrawerBtn = document.getElementById("close-drawer-btn");
   const drawerListEl = document.getElementById("drawer-list");
   const paneLeft = document.getElementById("pane-left");
   const splitDivider = document.getElementById("split-divider");
   const ytPlayerHost = document.getElementById("yt-player-host");
+  const toggleInfoMobileBtn = document.getElementById("toggle-info-mobile-btn");
+  const mobileMiniTitle = document.getElementById("mobile-mini-title");
+  const videoInfoPanel = document.getElementById("video-info-panel");
 
   const activeCategoryEl = document.getElementById("active-category");
   const activeDurationEl = document.getElementById("active-duration");
@@ -74,7 +80,9 @@
     activeSubtab: "overview",
     chapterQuery: "",
     splitOrientation: "horizontal", // 'horizontal' (left/right) | 'vertical' (top/bottom)
-    leftPercent: 47
+    leftPercent: 47,
+    leftCollapsed: false,
+    mobileInfoExpanded: false
   };
 
   let ytApiReady = false;
@@ -317,6 +325,26 @@
     });
   }
 
+  function setDrawerOpen(open) {
+    playlistDrawer.hidden = !open;
+    drawerBackdrop.hidden = !open;
+  }
+
+  function setLeftCollapsed(collapsed) {
+    state.leftCollapsed = collapsed;
+    splitBody.classList.toggle("left-collapsed", collapsed);
+    toggleVideoPaneLabel.textContent = collapsed ? "展開影片" : "收合影片";
+    toggleVideoPaneBtn.setAttribute("aria-pressed", String(collapsed));
+  }
+
+  function setMobileInfoExpanded(expanded) {
+    state.mobileInfoExpanded = expanded;
+    videoInfoPanel.classList.toggle("mobile-collapsed", !expanded);
+    toggleInfoMobileBtn.setAttribute("aria-expanded", String(expanded));
+    const chevron = toggleInfoMobileBtn.querySelector(".mobile-info-chevron");
+    if (chevron) chevron.textContent = expanded ? "收合資訊 ▴" : "影片資訊 ▾";
+  }
+
   // Split-Pane Mode
   function setView(view) {
     state.view = view;
@@ -325,12 +353,13 @@
     homeFooter.hidden = isSplit;
     splitView.hidden = !isSplit;
     backToListBtn.hidden = !isSplit;
+    toggleVideoPaneBtn.hidden = !isSplit;
     splitOrientationBtn.hidden = !isSplit;
     toggleDrawerBtn.hidden = !isSplit;
     bodyEl.classList.toggle("in-split-mode", isSplit);
 
     if (!isSplit) {
-      playlistDrawer.hidden = true;
+      setDrawerOpen(false);
       if (ytPlayer && typeof ytPlayer.pauseVideo === "function") {
         try {
           ytPlayer.pauseVideo();
@@ -455,7 +484,7 @@
     drawerListEl.querySelectorAll(".drawer-item").forEach((btn) => {
       btn.addEventListener("click", () => {
         openVideoInSplit(btn.dataset.videoId);
-        playlistDrawer.hidden = true;
+        setDrawerOpen(false);
       });
     });
   }
@@ -465,9 +494,11 @@
     activeDurationEl.textContent = `片長 ${video.duration}`;
     activeDateEl.textContent = `發布 ${video.publishedAt}`;
     activeTitleEl.textContent = video.title;
+    mobileMiniTitle.textContent = video.title;
     activeChannelEl.textContent = video.channel;
     openYoutubeLink.href = video.url;
     activeTldrEl.textContent = video.tldr;
+    setMobileInfoExpanded(false);
 
     activeTagsEl.innerHTML = (video.tags || [])
       .map((t) => `<span class="tag-chip">#${escapeHtml(t)}</span>`)
@@ -735,12 +766,30 @@
       setView("home");
     });
 
+    toggleVideoPaneBtn.addEventListener("click", () => {
+      setLeftCollapsed(!state.leftCollapsed);
+    });
+
+    toggleInfoMobileBtn.addEventListener("click", () => {
+      setMobileInfoExpanded(!state.mobileInfoExpanded);
+    });
+
     toggleDrawerBtn.addEventListener("click", () => {
-      playlistDrawer.hidden = !playlistDrawer.hidden;
+      setDrawerOpen(playlistDrawer.hidden);
     });
 
     closeDrawerBtn.addEventListener("click", () => {
-      playlistDrawer.hidden = true;
+      setDrawerOpen(false);
+    });
+
+    drawerBackdrop.addEventListener("click", () => {
+      setDrawerOpen(false);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !playlistDrawer.hidden) {
+        setDrawerOpen(false);
+      }
     });
 
     subtabBtns.forEach((btn) => {
